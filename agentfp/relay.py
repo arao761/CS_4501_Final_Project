@@ -47,6 +47,9 @@ class PortRange:
         self._next = self.low if port == self.high else port + 1
         return port
 
+    def __contains__(self, port: int) -> bool:
+        return self.low <= port <= self.high
+
     @property
     def bpf(self) -> str:
         return f"tcp portrange {self.low}-{self.high}"
@@ -58,6 +61,7 @@ class Relay:
         self.listen_port = listen_port
         self.ports = ports
         self._server: asyncio.AbstractServer | None = None
+        self._connections: set[asyncio.Task] = set()
 
     async def start(self) -> None:
         self._server = await asyncio.start_server(self._handle, self.host, self.listen_port)
@@ -65,7 +69,10 @@ class Relay:
     async def stop(self) -> None:
         if self._server:
             self._server.close()
-            await self._server.wait_closed()
+        # Idle keep-alive connections would otherwise hold the relay open.
+        for task in list(self._connections):
+            task.cancel()
+        await asyncio.gather(*list(self._connections), return_exceptions=True)
 
     async def _read_target(self, reader, writer) -> tuple[str, int] | None:
         version, n_methods = await reader.readexactly(2)
@@ -90,28 +97,31 @@ class Relay:
     async def _connect_out(self, host: str, port: int) -> socket.socket:
         """Connect to the target from the next free port in the range."""
         loop = asyncio.get_running_loop()
-        # IPv4 only: one address family keeps the capture filter and the
-        # direction test simple, and every site in the task set has an A record.
-        infos = await loop.getaddrinfo(host, port, family=socket.AF_INET, type=socket.SOCK_STREAM)
+        infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
 
         last_error: OSError = OSError(errno.EHOSTUNREACH, f"no address for {host}")
-        # Some hosts publish an address that does not answer from every
-        # network, so fall through the list the way a browser would.
-        for info in infos[:MAX_ADDRESSES]:
+        # Fall through the address list the way a browser would: a host can
+        # publish an address (or a whole address family) that is unreachable
+        # from the current network.
+        for family, _type, _proto, _name, address in infos[:MAX_ADDRESSES]:
             try:
-                return await asyncio.wait_for(self._connect_from_range(info[4]), CONNECT_TIMEOUT)
-            except (OSError, asyncio.TimeoutError) as e:
-                last_error = e if isinstance(e, OSError) else OSError(errno.ETIMEDOUT, "connect timed out")
+                return await asyncio.wait_for(
+                    self._connect_from_range(family, address), CONNECT_TIMEOUT)
+            except asyncio.TimeoutError:
+                last_error = OSError(errno.ETIMEDOUT, f"connect to {host} timed out")
+            except OSError as e:
+                last_error = e
         raise last_error
 
-    async def _connect_from_range(self, address: tuple[str, int]) -> socket.socket:
+    async def _connect_from_range(self, family: int, address: tuple) -> socket.socket:
         loop = asyncio.get_running_loop()
+        any_address = "::" if family == socket.AF_INET6 else "0.0.0.0"
         for _ in range(len(self.ports)):
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock = socket.socket(family, socket.SOCK_STREAM)
             sock.setblocking(False)
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             try:
-                sock.bind(("0.0.0.0", self.ports.take()))
+                sock.bind((any_address, self.ports.take()))
             except OSError as e:
                 sock.close()
                 # a port still held by a closing connection is not an error,
@@ -128,6 +138,9 @@ class Relay:
         raise OSError(errno.EADDRINUSE, "no free port in relay range")
 
     async def _handle(self, reader, writer) -> None:
+        task = asyncio.current_task()
+        self._connections.add(task)
+        task.add_done_callback(self._connections.discard)
         upstream_writer = None
         try:
             target = await self._read_target(reader, writer)

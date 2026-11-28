@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 import re
 import signal
-import socket
 import struct
 import subprocess
 import tempfile
@@ -21,12 +20,14 @@ from pathlib import Path
 import dpkt
 import numpy as np
 
+from .relay import PortRange
 from .trace import Trace
 
 SNAPLEN = 96
 ETH_HEADER = 14
 ETHERTYPE_IPV4 = 0x0800
 ETHERTYPE_IPV6 = 0x86DD
+IPV4_MIN_HEADER = 20
 IPV6_HEADER = 40
 MTU = 1500
 
@@ -44,18 +45,13 @@ def default_interface() -> str:
     return match.group(1)
 
 
-def local_addresses(interface_probe: str = "1.1.1.1") -> set[bytes]:
-    """Packed addresses that count as "us" when deciding packet direction."""
-    addrs = set()
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        # connect() on a UDP socket sends nothing; it just picks the route.
-        s.connect((interface_probe, 53))
-        addrs.add(socket.inet_aton(s.getsockname()[0]))
-    return addrs
+def parse_pcap(path: Path, ports: PortRange) -> Trace:
+    """Reduce a pcap to packet times and signed IP lengths.
 
-
-def parse_pcap(path: Path, local: set[bytes]) -> Trace:
-    """Reduce a pcap to packet times and signed IP lengths."""
+    Direction comes from the TCP ports: a packet whose source port is in the
+    relay's range was sent by us. Using ports rather than our address means
+    IPv4 and IPv6 need no separate handling and no address is ever compared.
+    """
     times: list[float] = []
     sizes: list[int] = []
     with open(path, "rb") as f:
@@ -64,18 +60,23 @@ def parse_pcap(path: Path, local: set[bytes]) -> Trace:
         except (ValueError, dpkt.dpkt.NeedData):
             return Trace(np.array([]), np.array([]))
         for ts, buf in reader:
-            if len(buf) < ETH_HEADER + 20:
+            if len(buf) < ETH_HEADER + IPV4_MIN_HEADER + 4:
                 continue
             ethertype = struct.unpack_from("!H", buf, 12)[0]
             if ethertype == ETHERTYPE_IPV4:
                 length = struct.unpack_from("!H", buf, ETH_HEADER + 2)[0]
-                src = buf[ETH_HEADER + 12:ETH_HEADER + 16]
-            elif ethertype == ETHERTYPE_IPV6 and len(buf) >= ETH_HEADER + IPV6_HEADER:
+                tcp_offset = ETH_HEADER + (buf[ETH_HEADER] & 0x0F) * 4
+            elif ethertype == ETHERTYPE_IPV6:
                 length = struct.unpack_from("!H", buf, ETH_HEADER + 4)[0] + IPV6_HEADER
-                src = buf[ETH_HEADER + 8:ETH_HEADER + 24]
+                tcp_offset = ETH_HEADER + IPV6_HEADER
             else:
                 continue
-            sign = 1 if src in local else -1
+            if len(buf) < tcp_offset + 4:
+                continue
+            src_port, dst_port = struct.unpack_from("!HH", buf, tcp_offset)
+            if (src_port in ports) == (dst_port in ports):
+                continue  # not one of the relay's connections
+            sign = 1 if src_port in ports else -1
             # With segmentation offload the capture can show one large
             # "packet" that goes onto the wire as several MTU-sized ones.
             # Record what the observer would see.
@@ -95,17 +96,18 @@ def parse_pcap(path: Path, local: set[bytes]) -> Trace:
 class PacketCapture:
     """Context manager around one tcpdump process.
 
-        with PacketCapture(bpf=ports.bpf) as cap:
+        with PacketCapture(ports) as cap:
             run_the_agent()
         trace = cap.trace
 
-    `bpf` should be the relay's port-range filter, so that only the agent's
-    connections are recorded.
+    `ports` is the relay's source port range. Only connections leaving from
+    that range are recorded.
     """
 
-    def __init__(self, bpf: str, interface: str | None = None, settle: float = 1.0):
+    def __init__(self, ports: PortRange, interface: str | None = None, settle: float = 1.0):
         self.interface = interface or default_interface()
-        self.bpf = bpf
+        self.ports = ports
+        self.bpf = ports.bpf
         self.settle = settle
         self.trace: Trace | None = None
         self._proc: subprocess.Popen | None = None
@@ -139,6 +141,6 @@ class PacketCapture:
         except subprocess.TimeoutExpired:
             self._proc.kill()
         try:
-            self.trace = parse_pcap(self._pcap, local_addresses())
+            self.trace = parse_pcap(self._pcap, self.ports)
         finally:
             self._pcap.unlink(missing_ok=True)
