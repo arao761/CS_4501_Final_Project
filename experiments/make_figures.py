@@ -168,8 +168,9 @@ def depth(results: dict) -> None:
             ax.fill_between(x, y - sd, y + sd, color=SERIES[i], alpha=0.15, linewidth=0)
             ax.plot(x, y, marker="o", markersize=5, linewidth=2, color=SERIES[i],
                     label=f"which {question}")
-            ax.text(x[-1], y[-1] - 0.07, f"{y[-1]:.0%}", ha="center", fontsize=8, color=INK)
-            ax.text(x[0], y[0] - 0.07, f"{y[0]:.0%}", ha="center", fontsize=8, color=INK)
+            offset = 0.03 if question == "site" else -0.08  # site labels above the line, task below
+            for xi, yi in ((x[0], y[0]), (x[-1], y[-1])):
+                ax.text(xi, yi + offset, f"{yi:.0%}", ha="center", fontsize=8, color=INK)
         ax.set_xscale("log")
         ax.set_xticks(x, [str(v) for v in x])
         ax.minorticks_off()
