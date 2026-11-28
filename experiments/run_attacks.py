@@ -54,6 +54,10 @@ def main() -> None:
         traces = load_dataset(DATA, condition)
         if not traces:
             continue
+        smallest = min(np.unique(labels(traces, "task"), return_counts=True)[1])
+        if smallest < args.folds:
+            print(f"\nskipping {condition}: a task has only {smallest} traces, need {args.folds} for the folds")
+            continue
         print(f"\n== {condition}: {len(traces)} traces ==")
         block = {"traces": len(traces), "questions": {}}
 
@@ -78,8 +82,8 @@ def main() -> None:
         results[condition] = block
 
     # Does a model trained on direct traffic transfer to Tor traffic?
-    direct, tor = load_dataset(DATA, "direct"), load_dataset(DATA, "tor")
-    if direct and tor:
+    if "direct" in results and "tor" in results:
+        direct, tor = load_dataset(DATA, "direct"), load_dataset(DATA, "tor")
         attack = random_forest()
         model = attack.new_model(0).fit(attack.transform(direct), labels(direct, "site"))
         transfer = float(np.mean(model.predict(attack.transform(tor)) == labels(tor, "site")))
