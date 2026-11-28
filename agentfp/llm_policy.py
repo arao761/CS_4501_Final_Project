@@ -5,6 +5,9 @@ taken so far and a numbered list of the visible interactive elements, and it
 answers by calling the `act` tool. The call takes a second or more, which is
 the "thinking" pause between page loads that the scripted policy does not have.
 
+The API calls go straight to Anthropic, not through the capture relay, so a
+capture of an LLM-driven run shows the pauses but not the API traffic itself.
+
 Needs credentials for the Anthropic API (ANTHROPIC_API_KEY or an `ant auth
 login` profile). The model can be changed with AGENTFP_MODEL.
 """

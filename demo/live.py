@@ -86,6 +86,9 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
     rng = random.Random(args.seed)
+    if args.condition == "tor" and not args.replay:
+        # a live run goes out directly; scoring it with a Tor-trained model would be meaningless
+        parser.error("--condition tor only works with --replay")
 
     dataset = load_dataset(DATA, args.condition)
     if not dataset:

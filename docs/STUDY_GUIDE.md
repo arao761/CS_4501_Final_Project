@@ -136,11 +136,12 @@ which is what we see too.
 | Timing jitter | fine timing | everything about sizes and volume | 99.8% even with 1 s mean delay |
 | Batching | sizes and timing inside a window | volume per window, number of windows | 99% at 4 s mean delay |
 | Gap filling | how many steps a task has | everything about the real bursts | 99.7% at +773% bytes |
-| Tamaraw-style | sizes, rates, exact volume | coarse volume per burst, burst count | 94% to 32%, at 4x to 100x bytes |
+| Tamaraw-style | sizes, rates, exact volume | coarse volume per burst, burst count | 94% at 4x bytes, down to 32% at 100x |
 | Constant rate | almost everything | session length rounded to 10 s | 36% to 19%, at 7x to 33x bytes |
 
 The pattern: a defense only works once it hides total volume and the shape of
 the cumulative curve, and hiding those means sending a lot of dummy traffic.
+Nothing got the attacker under 40% for less than 7x the original bytes.
 
 **Are the defense numbers realistic?**
 They are simulations on recorded traces. Sizes and times are rewritten after
@@ -189,7 +190,7 @@ relay or accepting the leak for non-sensitive tasks.
 python -m pytest tests                 # 19 tests
 python -m demo.live --replay           # demo without network
 python -m demo.live --task blaze_purchase
-python -m experiments.run_attacks      # a few minutes
+python -m experiments.run_attacks      # minutes on an Apple GPU; use --no-cnn on CPU (the CNN takes over an hour)
 python -m experiments.run_defenses
 python -m experiments.run_depth
 python -m experiments.make_figures

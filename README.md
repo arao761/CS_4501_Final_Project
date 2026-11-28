@@ -11,8 +11,8 @@ it was doing there, whether Tor hides it, and what it costs to defend against.
 that sees only packet sizes and times identifies the site 99.8% of the time
 and the exact task 95% of the time. Through Tor it still gets the site 92% of
 the time. Padding, jitter and batching do not help against an attacker who
-retrains on defended traffic; the defenses that work cost 4x to 100x the
-original bytes.
+retrains on defended traffic. Getting the attacker below 40% on site took at
+least 7x the original bytes.
 
 ## Results
 
@@ -100,7 +100,9 @@ scoring. Direct condition, site identification (99.8% undefended):
 
 The cheap defenses change what individual packets look like but leave the
 total volume and the shape of the session intact, and that is what the
-classifier uses. Only shaping that hides volume works, and it is expensive.
+classifier uses. Only shaping that hides volume works, and it is expensive:
+the cheapest setting that got site accuracy under 40% (constant rate at one
+packet per 20 ms) sent 7x the bytes and held data back 15 s on average.
 Overheads look especially large here because many of our sessions are small
 (median 1,046 packets), so padding to a fixed amount multiplies them.
 
@@ -157,7 +159,7 @@ playwright install chromium
 python -m pytest tests
 
 # reproduce the results from the included dataset
-python -m experiments.run_attacks
+python -m experiments.run_attacks      # add --no-cnn without a GPU: the CNN takes over an hour on CPU
 python -m experiments.run_defenses
 python -m experiments.run_depth
 python -m experiments.make_figures
@@ -188,7 +190,13 @@ real task.
   we had no API key, so it has never made a live call and no traces were
   collected with it. Our results are about automated browsing sessions.
   Whether an LLM agent's timing makes it easier or harder to fingerprint is
-  open.
+  open. The LLM policy also calls the API directly, not through the relay, so
+  even with a key its API traffic would be missing from the capture; only the
+  pauses would show.
+- **Timing partly reflects our agent's wait rule.** After each step the agent
+  waits up to 4 s for the page to go quiet. Pages that never do (saucedemo.com)
+  get a fixed 4 s per step, with or without the relay. A different agent would
+  have different pauses.
 - **Closed world.** The observer knows the 30 candidate tasks. Real accuracy
   against arbitrary browsing would be lower.
 - **Easy site set.** Several sites are small automation sandboxes that look
