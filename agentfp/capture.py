@@ -45,6 +45,14 @@ def default_interface() -> str:
     return match.group(1)
 
 
+def _records(reader):
+    """Yield pcap records, stopping quietly at a truncated final record."""
+    try:
+        yield from reader
+    except dpkt.dpkt.NeedData:
+        return
+
+
 def parse_pcap(path: Path, ports: PortRange) -> Trace:
     """Reduce a pcap to packet times and signed IP lengths.
 
@@ -59,7 +67,7 @@ def parse_pcap(path: Path, ports: PortRange) -> Trace:
             reader = dpkt.pcap.Reader(f)
         except (ValueError, dpkt.dpkt.NeedData):
             return Trace(np.array([]), np.array([]))
-        for ts, buf in reader:
+        for ts, buf in _records(reader):
             if len(buf) < ETH_HEADER + IPV4_MIN_HEADER + 4:
                 continue
             ethertype = struct.unpack_from("!H", buf, 12)[0]
@@ -137,9 +145,13 @@ class PacketCapture:
         time.sleep(self.settle)  # let trailing FINs and late responses arrive
         self._proc.send_signal(signal.SIGINT)
         try:
-            self._proc.wait(timeout=5)
+            # tcpdump only notices the signal when its next read returns, and
+            # with a narrow filter on a now-quiet connection that can take
+            # seconds. -U has already flushed every packet, so do not wait.
+            self._proc.wait(timeout=0.5)
         except subprocess.TimeoutExpired:
             self._proc.kill()
+            self._proc.wait()
         try:
             self.trace = parse_pcap(self._pcap, self.ports)
         finally:
