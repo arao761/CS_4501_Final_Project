@@ -63,15 +63,24 @@ class Trace:
             return cls(z["t"], z["size"], meta or {})
 
 
-def append_manifest(root: Path, row: dict) -> None:
-    """Add one row to the dataset manifest, creating it on first use."""
+def init_manifest(root: Path) -> None:
+    """Write the manifest header if the dataset is new."""
     path = root / MANIFEST_NAME
-    is_new = not path.exists()
-    with path.open("a", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=MANIFEST_FIELDS)
-        if is_new:
-            writer.writeheader()
-        writer.writerow({k: row.get(k, "") for k in MANIFEST_FIELDS})
+    if not path.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        with path.open("w", newline="") as f:
+            csv.DictWriter(f, fieldnames=MANIFEST_FIELDS).writeheader()
+
+
+def append_manifest(root: Path, row: dict) -> None:
+    """Add one row to the dataset manifest.
+
+    Collection workers append concurrently. Each row is a single short write
+    to a file opened in append mode, which the OS keeps whole.
+    """
+    with (root / MANIFEST_NAME).open("a", newline="") as f:
+        csv.DictWriter(f, fieldnames=MANIFEST_FIELDS).writerow(
+            {k: row.get(k, "") for k in MANIFEST_FIELDS})
 
 
 def read_manifest(root: Path) -> list[dict]:
@@ -82,11 +91,11 @@ def read_manifest(root: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def load_dataset(root: Path, condition: str | None = None, min_packets: int = 50) -> list[Trace]:
+def load_dataset(root: Path, condition: str | None = None, min_packets: int = 20) -> list[Trace]:
     """Load every trace listed in the manifest, optionally for one condition.
 
-    Traces with fewer than `min_packets` packets are almost always runs where
-    the page never loaded, so they are skipped.
+    Traces with fewer than `min_packets` packets are runs where the page never
+    really loaded, so they are skipped.
     """
     traces = []
     for row in read_manifest(root):
