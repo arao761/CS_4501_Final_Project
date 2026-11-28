@@ -153,6 +153,38 @@ def defense_tradeoff(defenses: dict) -> None:
     _save(fig, "defense_tradeoff.png")
 
 
+def depth(results: dict) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+    panels = ((axes[0], "learning_curve", "per_task", "Training traces per task",
+               "How much data the observer needs"),
+              (axes[1], "early_guess", "packets", "Packets seen from the start of the session",
+               "How early the observer can tell"))
+    for ax, key, x_key, label, title in panels:
+        for i, question in enumerate(("site", "task")):
+            rows = results[key][question]
+            x = [r[x_key] for r in rows]
+            y = np.array([r["accuracy"] for r in rows])
+            sd = np.array([r["std"] for r in rows])
+            ax.fill_between(x, y - sd, y + sd, color=SERIES[i], alpha=0.15, linewidth=0)
+            ax.plot(x, y, marker="o", markersize=5, linewidth=2, color=SERIES[i],
+                    label=f"which {question}")
+            ax.text(x[-1], y[-1] - 0.07, f"{y[-1]:.0%}", ha="center", fontsize=8, color=INK)
+            ax.text(x[0], y[0] - 0.07, f"{y[0]:.0%}", ha="center", fontsize=8, color=INK)
+        ax.set_xscale("log")
+        ax.set_xticks(x, [str(v) for v in x])
+        ax.minorticks_off()
+        ax.set_xlabel(label)
+        ax.set_title(title)
+        ax.set_ylim(0, 1.08)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+        ax.grid(color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+    axes[0].set_ylabel("Attacker accuracy (random forest)")
+    axes[0].legend(loc="lower right")
+    fig.tight_layout()
+    _save(fig, "depth.png")
+
+
 def main() -> None:
     attacks = load_json("attacks.json")
     attack_accuracy(attacks)
@@ -162,6 +194,7 @@ def main() -> None:
     confusion(attacks, "direct", "task")
     feature_importance(attacks)
     defense_tradeoff(load_json("defenses.json"))
+    depth(load_json("depth.json"))
 
 
 if __name__ == "__main__":

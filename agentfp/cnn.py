@@ -16,6 +16,8 @@ from .trace import Trace
 
 SEQ_LEN = 2000
 MTU = 1500.0
+# Apple's GPU backend trains this network about 30x faster than the CPU.
+DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def to_sequence(trace: Trace, length: int = SEQ_LEN) -> np.ndarray:
@@ -60,10 +62,10 @@ class CNNClassifier:
         torch.manual_seed(self.seed)
         self.classes_ = np.array(sorted(set(y)))
         index = {c: i for i, c in enumerate(self.classes_)}
-        inputs = torch.from_numpy(X)
-        targets = torch.tensor([index[label] for label in y])
+        inputs = torch.from_numpy(X).to(DEVICE)
+        targets = torch.tensor([index[label] for label in y], device=DEVICE)
 
-        self.net = SequenceNet(len(self.classes_))
+        self.net = SequenceNet(len(self.classes_)).to(DEVICE)
         optimiser = torch.optim.AdamW(self.net.parameters(), lr=self.lr, weight_decay=1e-3)
         schedule = torch.optim.lr_scheduler.OneCycleLR(
             optimiser, max_lr=self.lr, total_steps=self.epochs * -(-len(inputs) // self.batch_size))
@@ -71,7 +73,7 @@ class CNNClassifier:
 
         self.net.train()
         for _ in range(self.epochs):
-            for batch in torch.randperm(len(inputs)).split(self.batch_size):
+            for batch in torch.randperm(len(inputs), device=DEVICE).split(self.batch_size):
                 if len(batch) < 2:
                     schedule.step()
                     continue  # batch norm cannot train on a single sample
@@ -84,8 +86,8 @@ class CNNClassifier:
     @torch.no_grad()
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         self.net.eval()
-        logits = torch.cat([self.net(chunk) for chunk in torch.from_numpy(X).split(256)])
-        return torch.softmax(logits, dim=1).numpy()
+        logits = torch.cat([self.net(chunk.to(DEVICE)) for chunk in torch.from_numpy(X).split(256)])
+        return torch.softmax(logits, dim=1).cpu().numpy()
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         return self.classes_[self.predict_proba(X).argmax(axis=1)]

@@ -54,12 +54,15 @@ def main() -> None:
         traces = load_dataset(DATA, condition)
         if not traces:
             continue
-        smallest = min(np.unique(labels(traces, "task"), return_counts=True)[1])
-        if smallest < args.folds:
-            print(f"\nskipping {condition}: a task has only {smallest} traces, need {args.folds} for the folds")
-            continue
+        # A task with fewer traces than folds cannot be stratified. Over Tor a
+        # few sites block exit relays, so those tasks drop out here.
+        names, counts = np.unique(labels(traces, "task"), return_counts=True)
+        dropped = sorted(names[counts < args.folds])
+        traces = [t for t in traces if t.meta["task"] not in dropped]
+        if dropped:
+            print(f"\n{condition}: leaving out tasks with fewer than {args.folds} traces: {', '.join(dropped)}")
         print(f"\n== {condition}: {len(traces)} traces ==")
-        block = {"traces": len(traces), "questions": {}}
+        block = {"traces": len(traces), "dropped_tasks": dropped, "questions": {}}
 
         for question in QUESTIONS:
             y = labels(traces, question)
@@ -83,7 +86,8 @@ def main() -> None:
 
     # Does a model trained on direct traffic transfer to Tor traffic?
     if "direct" in results and "tor" in results:
-        direct, tor = load_dataset(DATA, "direct"), load_dataset(DATA, "tor")
+        direct = load_dataset(DATA, "direct")
+        tor = [t for t in load_dataset(DATA, "tor") if t.meta["task"] not in results["tor"]["dropped_tasks"]]
         attack = random_forest()
         model = attack.new_model(0).fit(attack.transform(direct), labels(direct, "site"))
         transfer = float(np.mean(model.predict(attack.transform(tor)) == labels(tor, "site")))
