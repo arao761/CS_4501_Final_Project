@@ -9,6 +9,7 @@ address in it is ever written to the dataset.
 from __future__ import annotations
 
 import os
+import re
 import signal
 import socket
 import struct
@@ -27,6 +28,20 @@ ETH_HEADER = 14
 ETHERTYPE_IPV4 = 0x0800
 ETHERTYPE_IPV6 = 0x86DD
 IPV6_HEADER = 40
+MTU = 1500
+
+
+def default_interface() -> str:
+    """Name of the interface the default route goes out of."""
+    if os.uname().sysname == "Darwin":
+        out = subprocess.run(["route", "-n", "get", "default"], capture_output=True, text=True).stdout
+        match = re.search(r"interface: (\S+)", out)
+    else:
+        out = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True).stdout
+        match = re.search(r"dev (\S+)", out)
+    if not match:
+        raise RuntimeError("could not find the default network interface")
+    return match.group(1)
 
 
 def local_addresses(interface_probe: str = "1.1.1.1") -> set[bytes]:
@@ -60,8 +75,16 @@ def parse_pcap(path: Path, local: set[bytes]) -> Trace:
                 src = buf[ETH_HEADER + 8:ETH_HEADER + 24]
             else:
                 continue
+            sign = 1 if src in local else -1
+            # With segmentation offload the capture can show one large
+            # "packet" that goes onto the wire as several MTU-sized ones.
+            # Record what the observer would see.
+            while length > MTU:
+                times.append(ts)
+                sizes.append(sign * MTU)
+                length -= MTU
             times.append(ts)
-            sizes.append(length if src in local else -length)
+            sizes.append(sign * length)
 
     t = np.array(times, dtype=np.float64)
     if len(t):
@@ -72,13 +95,16 @@ def parse_pcap(path: Path, local: set[bytes]) -> Trace:
 class PacketCapture:
     """Context manager around one tcpdump process.
 
-        with PacketCapture("eth0") as cap:
+        with PacketCapture(bpf=ports.bpf) as cap:
             run_the_agent()
         trace = cap.trace
+
+    `bpf` should be the relay's port-range filter, so that only the agent's
+    connections are recorded.
     """
 
-    def __init__(self, interface: str = "eth0", bpf: str = "tcp or udp", settle: float = 1.0):
-        self.interface = interface
+    def __init__(self, bpf: str, interface: str | None = None, settle: float = 1.0):
+        self.interface = interface or default_interface()
         self.bpf = bpf
         self.settle = settle
         self.trace: Trace | None = None
