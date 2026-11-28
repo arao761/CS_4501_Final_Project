@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# raw captures never leave the container, but make sure of it
+*.pcap
+*.pcapng
+
+# scratch output from pilots and the live demo
+data/pilot/
+data/live/
+.env
