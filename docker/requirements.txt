@@ -1,4 +1,0 @@
-# what the collection container needs on top of the playwright base image
-numpy>=2.0
-dpkt>=1.9.8
-anthropic>=0.75
