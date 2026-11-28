@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import signal
 import time
 from datetime import datetime, timezone
 from multiprocessing import Process
@@ -134,6 +135,15 @@ def main() -> None:
                                      schedule[i::args.workers], args.out, args.seed))
         for i in range(args.workers)
     ]
+    def stop_workers(signum, frame):
+        # Workers are separate processes and would otherwise outlive a killed
+        # parent, still holding their relay ports.
+        for p in procs:
+            p.terminate()
+        raise SystemExit(1)
+
+    signal.signal(signal.SIGTERM, stop_workers)
+    signal.signal(signal.SIGINT, stop_workers)
     for p in procs:
         p.start()
     for p in procs:

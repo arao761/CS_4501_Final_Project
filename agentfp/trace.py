@@ -91,8 +91,13 @@ def read_manifest(root: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def load_dataset(root: Path, condition: str | None = None, min_packets: int = 20) -> list[Trace]:
-    """Load every trace listed in the manifest, optionally for one condition.
+def load_dataset(root: Path, condition: str | None = None, policy: str | None = "scripted",
+                 min_packets: int = 20) -> list[Trace]:
+    """Load the traces listed in the manifest for one condition and policy.
+
+    `policy` defaults to the scripted agent so that human recordings and LLM
+    runs, which live in the same manifest, never leak into an experiment that
+    did not ask for them. Pass None for everything.
 
     Traces with fewer than `min_packets` packets are runs where the page never
     really loaded, so they are skipped.
@@ -100,6 +105,8 @@ def load_dataset(root: Path, condition: str | None = None, min_packets: int = 20
     traces = []
     for row in read_manifest(root):
         if condition is not None and row["condition"] != condition:
+            continue
+        if policy is not None and row["policy"] != policy:
             continue
         trace = Trace.load(root / row["path"], meta=row)
         if len(trace) >= min_packets:
