@@ -1,0 +1,198 @@
+{
+  "condition": "direct",
+  "traces": 1188,
+  "baseline": {
+    "site": 0.9983193277310924,
+    "category": 1.0
+  },
+  "defenses": {
+    "packet padding": [
+      {
+        "parameter": "bucket",
+        "value": 250,
+        "bandwidth_overhead": 0.15871035336629613,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9974789915966387,
+        "category_accuracy": 0.9974754458745524
+      },
+      {
+        "parameter": "bucket",
+        "value": 500,
+        "bandwidth_overhead": 0.3129570236681368,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9966351097400986,
+        "category_accuracy": 0.9991596638655462
+      },
+      {
+        "parameter": "bucket",
+        "value": 1000,
+        "bandwidth_overhead": 0.6145844705573682,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9966351097400986,
+        "category_accuracy": 0.9966351097400986
+      },
+      {
+        "parameter": "bucket",
+        "value": 1500,
+        "bandwidth_overhead": 0.9550966499198681,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9924298833457434,
+        "category_accuracy": 0.9915860014892033
+      }
+    ],
+    "timing jitter": [
+      {
+        "parameter": "max_delay",
+        "value": 0.02,
+        "bandwidth_overhead": 0.0,
+        "delay_s": 0.009975277191000574,
+        "site_accuracy": 0.9983193277310924,
+        "category_accuracy": 1.0
+      },
+      {
+        "parameter": "max_delay",
+        "value": 0.1,
+        "bandwidth_overhead": 0.0,
+        "delay_s": 0.04987638595500287,
+        "site_accuracy": 0.9983193277310924,
+        "category_accuracy": 1.0
+      },
+      {
+        "parameter": "max_delay",
+        "value": 0.5,
+        "bandwidth_overhead": 0.0,
+        "delay_s": 0.24938192977501433,
+        "site_accuracy": 0.9974754458745524,
+        "category_accuracy": 1.0
+      },
+      {
+        "parameter": "max_delay",
+        "value": 2.0,
+        "bandwidth_overhead": 0.0,
+        "delay_s": 0.9975277191000573,
+        "site_accuracy": 0.9983157820090062,
+        "category_accuracy": 0.9991596638655462
+      }
+    ],
+    "batching": [
+      {
+        "parameter": "window",
+        "value": 0.1,
+        "bandwidth_overhead": 0.08045711337518104,
+        "delay_s": 0.050795988410810206,
+        "site_accuracy": 0.9949508917491048,
+        "category_accuracy": 0.9966315640180123
+      },
+      {
+        "parameter": "window",
+        "value": 0.5,
+        "bandwidth_overhead": 0.03928618336818665,
+        "delay_s": 0.2720827161189784,
+        "site_accuracy": 0.9932595823139382,
+        "category_accuracy": 0.9924298833457434
+      },
+      {
+        "parameter": "window",
+        "value": 2.0,
+        "bandwidth_overhead": 0.014841878398633953,
+        "delay_s": 1.4370667962210752,
+        "site_accuracy": 0.9966315640180123,
+        "category_accuracy": 0.989064993085842
+      },
+      {
+        "parameter": "window",
+        "value": 5.0,
+        "bandwidth_overhead": 0.00606178517148044,
+        "delay_s": 4.087391493739415,
+        "site_accuracy": 0.9865227103499628,
+        "category_accuracy": 0.9898982377761231
+      }
+    ],
+    "gap filling": [
+      {
+        "parameter": "cover_bytes",
+        "value": 50000,
+        "bandwidth_overhead": 0.3814496987953933,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9974789915966387,
+        "category_accuracy": 0.9949508917491048
+      },
+      {
+        "parameter": "cover_bytes",
+        "value": 200000,
+        "bandwidth_overhead": 1.5015840201500548,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9949508917491047,
+        "category_accuracy": 0.9966351097400986
+      },
+      {
+        "parameter": "cover_bytes",
+        "value": 1000000,
+        "bandwidth_overhead": 7.729306963781511,
+        "delay_s": 0.0,
+        "site_accuracy": 0.9966351097400986,
+        "category_accuracy": 0.9991596638655462
+      }
+    ],
+    "tamaraw-style": [
+      {
+        "parameter": "pad_multiple",
+        "value": 50,
+        "bandwidth_overhead": 3.34048549579981,
+        "delay_s": 0.7465988811255365,
+        "site_accuracy": 0.9360068077864057,
+        "category_accuracy": 0.9503386164592419
+      },
+      {
+        "parameter": "pad_multiple",
+        "value": 500,
+        "bandwidth_overhead": 11.92422199042468,
+        "delay_s": 0.7465663197805066,
+        "site_accuracy": 0.8223770520866575,
+        "category_accuracy": 0.8493422685529908
+      },
+      {
+        "parameter": "pad_multiple",
+        "value": 2000,
+        "bandwidth_overhead": 25.63887429541976,
+        "delay_s": 0.7465417957348269,
+        "site_accuracy": 0.4536680494982804,
+        "category_accuracy": 0.5462752189483389
+      },
+      {
+        "parameter": "pad_multiple",
+        "value": 8000,
+        "bandwidth_overhead": 100.10526579665003,
+        "delay_s": 0.7465382012261322,
+        "site_accuracy": 0.3240470871893061,
+        "category_accuracy": 0.436056447895614
+      }
+    ],
+    "constant rate": [
+      {
+        "parameter": "interval",
+        "value": 0.02,
+        "bandwidth_overhead": 6.314535154981784,
+        "delay_s": 14.633995672198973,
+        "site_accuracy": 0.35859305747615505,
+        "category_accuracy": 0.5530049994681417
+      },
+      {
+        "parameter": "interval",
+        "value": 0.008,
+        "bandwidth_overhead": 15.606583594270655,
+        "delay_s": 5.246086544271329,
+        "site_accuracy": 0.2626351806545403,
+        "category_accuracy": 0.4158032833386519
+      },
+      {
+        "parameter": "interval",
+        "value": 0.004,
+        "bandwidth_overhead": 31.646254244473074,
+        "delay_s": 2.169791994378644,
+        "site_accuracy": 0.19107187178668936,
+        "category_accuracy": 0.35689111087472963
+      }
+    ]
+  }
+}
