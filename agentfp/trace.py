@@ -112,3 +112,26 @@ def load_dataset(root: Path, condition: str | None = None, policy: str | None = 
         if len(trace) >= min_packets:
             traces.append(trace)
     return traces
+
+
+RUNS_NAME = "runs.csv"
+RUNS_FIELDS = ["started_at", "condition", "task", "policy", "ok", "error", "steps", "duration_s"]
+
+
+def append_run(root: Path, row: dict) -> None:
+    """Log every attempted run, including failures, so success rates can be reported."""
+    path = root / RUNS_NAME
+    new = not path.exists()
+    with path.open("a", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=RUNS_FIELDS)
+        if new:
+            writer.writeheader()
+        writer.writerow({k: row.get(k, "") for k in RUNS_FIELDS})
+
+
+def read_runs(root: Path) -> list[dict]:
+    path = root / RUNS_NAME
+    if not path.exists():
+        return []
+    with path.open(newline="") as f:
+        return list(csv.DictReader(f))

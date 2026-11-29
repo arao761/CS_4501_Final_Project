@@ -96,9 +96,11 @@ def parse_pcap(path: Path, ports: PortRange) -> Trace:
             sizes.append(sign * length)
 
     t = np.array(times, dtype=np.float64)
+    meta = {}
     if len(t):
+        meta["t0"] = float(t[0])  # wall-clock time of the first packet, to align agent logs
         t -= t[0]
-    return Trace(t, np.array(sizes))
+    return Trace(t, np.array(sizes), meta)
 
 
 class PacketCapture:

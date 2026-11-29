@@ -4,7 +4,8 @@ A policy decides the next action from the current page. Two policies exist:
 
 * ScriptedPolicy replays the steps written for a task in tasks.py. It makes no
   model calls, so a session has no "thinking" pauses and no LLM API traffic.
-* LLMPolicy (llm_policy.py) asks a model for each step.
+* LLMPolicy (llm_policy.py) asks Claude for each step.
+* LocalLLMPolicy (local_llm_policy.py) asks a local model through Ollama.
 
 The loop itself does not know which one it is driving.
 """
@@ -25,6 +26,10 @@ MAX_STEPS = 15
 ACTION_TIMEOUT_MS = 12_000
 NAVIGATION_TIMEOUT_MS = 30_000
 IDLE_TIMEOUT_MS = 4_000
+
+
+class PolicyError(RuntimeError):
+    """The policy could not produce a usable next step; the run counts as failed."""
 
 
 class Policy(Protocol):
@@ -89,7 +94,18 @@ def execute(page: Page, action: Action) -> None:
         if action.submit:
             field.press("Enter")
     elif action.kind == "select":
-        page.locator(action.target).first.select_option(label=action.text, timeout=ACTION_TIMEOUT_MS)
+        menu = page.locator(action.target).first
+        try:
+            menu.select_option(label=action.text, timeout=ACTION_TIMEOUT_MS)
+        except PlaywrightError:
+            # an LLM may name the option loosely ("paris" for "Paris"): take the
+            # first option whose label contains the text
+            labels = menu.locator("option").all_inner_texts()
+            wanted = action.text.strip().lower()
+            match = next((label for label in labels if wanted and wanted in label.lower()), None)
+            if match is None:
+                raise
+            menu.select_option(label=match, timeout=ACTION_TIMEOUT_MS)
     elif action.kind == "scroll":
         for _ in range(3):
             page.mouse.wheel(0, 1200)
@@ -113,15 +129,27 @@ def run_task(task: Task, policy: Policy, proxy: str, headless: bool = True) -> R
         )
         try:
             page = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
-            while steps < MAX_STEPS:
+            limit = getattr(policy, "max_steps", MAX_STEPS)
+            while steps < limit:
                 action = policy.next_action(page)
                 if action is None or action.kind == "done":
                     break
-                execute(page, action)
                 steps += 1
+                try:
+                    execute(page, action)
+                except PlaywrightError as e:
+                    # an LLM policy is told and tries something else; a script has no plan B
+                    on_failure = getattr(policy, "action_failed", None)
+                    if on_failure is None:
+                        raise
+                    on_failure(str(e).splitlines()[0])
             _visible(page, task.done_when).first.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
+            # policies that choose their own path also have to end on the goal page
+            verify = getattr(policy, "verify", None)
+            if verify is not None and not verify(page):
+                return RunResult(False, steps, time.time() - started, f"goal not reached (ended on {page.url[:80]})")
             return RunResult(True, steps, time.time() - started)
-        except PlaywrightError as e:
+        except (PlaywrightError, PolicyError) as e:
             reason = str(e).splitlines()[0][:200]
             return RunResult(False, steps, time.time() - started, reason)
         finally:

@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .common import FIGURES, load_json
+from .common import DATA, FIGURES, RESULTS, load_json
 
 # One fixed colour per series, assigned in this order everywhere.
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
@@ -186,6 +186,88 @@ def depth(results: dict) -> None:
     _save(fig, "depth.png")
 
 
+AGENT_LABELS = {"scripted": "Scripted agent", "llm": "LLM agent (local)", "llm+api": "LLM agent + API traffic\n(simulated cloud model)"}
+
+
+def llm_agent(results: dict) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), gridspec_kw={"width_ratios": [1.5, 1]})
+
+    ax = axes[0]
+    agents = list(results["fingerprint"])
+    width = 0.8 / len(agents)
+    for i, agent in enumerate(agents):
+        for j, question in enumerate(("site", "task")):
+            r = results["fingerprint"][agent][question]
+            x = j + (i - (len(agents) - 1) / 2) * width
+            ax.bar(x, r["accuracy"], width * 0.9, yerr=r["std"], color=SERIES[i],
+                   label=AGENT_LABELS[agent] if j == 0 else None, error_kw={"ecolor": MUTED, "elinewidth": 1})
+            ax.text(x, r["accuracy"] + r["std"] + 0.015, f"{r['accuracy']:.0%}", ha="center", fontsize=7)
+            # transfer from the scripted main set, as a hollow marker on the same bar
+            t = results["transfer"][agent][question]
+            ax.plot(x, t, marker="D", markersize=5, markerfacecolor="white", markeredgecolor=INK,
+                    linestyle="none", label="Trained on scripted main set" if i == j == 0 else None)
+    n_sites, n_tasks = len(results["sites"]), len(results["tasks"])
+    ax.set_xticks([0, 1], [f"Which site\n({n_sites} classes)", f"Which task\n({n_tasks} classes)"])
+    ax.set_ylim(0, 1.12)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    ax.set_ylabel("Attacker accuracy (random forest)")
+    ax.set_title("Fingerprinting each agent")
+    ax.grid(axis="y", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=7.5)
+
+    ax = axes[1]
+    others = list(results["detection"])
+    width = 0.8 / len(others)
+    for i, other in enumerate(others):
+        for j, split in enumerate(("seen tasks", "unseen tasks")):
+            r = results["detection"][other][split]
+            x = j + (i - (len(others) - 1) / 2) * width
+            ax.bar(x, r["accuracy"], width * 0.9, yerr=r["std"], color=SERIES[i + 1],
+                   label=("Script vs LLM agent" if other == "llm" else "Script vs LLM agent + API traffic")
+                   if j == 0 else None,
+                   error_kw={"ecolor": MUTED, "elinewidth": 1})
+            ax.text(x, r["accuracy"] + r["std"] + 0.015, f"{r['accuracy']:.0%}", ha="center", fontsize=7)
+    ax.axhline(0.5, color=INK, linewidth=1, linestyle="dotted")
+    ax.text(1.45, 0.52, "chance", ha="right", fontsize=8, color=MUTED)
+    ax.set_xticks([0, 1], ["Tasks seen\nin training", "Tasks never seen\nin training"])
+    ax.set_ylim(0, 1.12)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    ax.set_title("Telling an LLM agent from a script")
+    ax.grid(axis="y", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=1, fontsize=7.5)
+    fig.tight_layout()
+    _save(fig, "llm_agent.png")
+
+
+def llm_timeline(task: str) -> None:
+    """One run of the same task by each agent: cumulative bytes over time, model calls shaded."""
+    from agentfp import cloud_sim
+    from agentfp.trace import load_dataset
+
+    fig, ax = plt.subplots(figsize=(10, 3.2))
+    for i, policy in enumerate(("scripted_control", "local_llm")):
+        runs = sorted((t for t in load_dataset(DATA, "direct", policy=policy) if t.meta["task"] == task),
+                      key=lambda t: t.duration)
+        if not runs:
+            return
+        trace = runs[len(runs) // 2]  # the median-length run
+        ax.plot(trace.t, np.cumsum(np.abs(trace.size)) / 1e6, color=SERIES[i], linewidth=2,
+                label="Scripted agent" if i == 0 else "LLM agent (local)", drawstyle="steps-post")
+        for k, call in enumerate(cloud_sim.load_calls(DATA / trace.meta["path"])):
+            ax.axvspan(call["start"], call["end"], color=SERIES[i], alpha=0.12, linewidth=0,
+                       label="LLM agent thinking (model call)" if k == 0 else None)
+    ax.set_xlabel("Seconds since the first packet")
+    ax.set_ylabel("Cumulative MB, both directions")
+    ax.set_title(f"One run of {task} by each agent")
+    ax.grid(color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    _save(fig, "llm_timeline.png")
+
+
 def main() -> None:
     attacks = load_json("attacks.json")
     attack_accuracy(attacks)
@@ -196,6 +278,10 @@ def main() -> None:
     feature_importance(attacks)
     defense_tradeoff(load_json("defenses.json"))
     depth(load_json("depth.json"))
+    if (RESULTS / "llm_agent.json").exists():
+        results = load_json("llm_agent.json")
+        llm_agent(results)
+        llm_timeline("pta_session" if "pta_session" in results["tasks"] else results["tasks"][0])
 
 
 if __name__ == "__main__":
