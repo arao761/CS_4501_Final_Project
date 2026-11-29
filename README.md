@@ -12,7 +12,10 @@ that sees only packet sizes and times identifies the site 99.8% of the time
 and the exact task 95% of the time. Through Tor it still gets the site 92% of
 the time. Padding, jitter and batching do not help against an attacker who
 retrains on defended traffic. Getting the attacker below 40% on site took at
-least 7x the original bytes.
+least 7x the original bytes. With an agent driven by an LLM (a local 7B model,
+18 of the tasks), the model's thinking pauses do not hide what it is doing
+(98.5% on site, 91% on task), but they give it away as an LLM: the observer
+tells it apart from a script 98.5% of the time.
 
 ## Results
 
@@ -148,7 +151,12 @@ No. Site and task accuracy barely move.
 | LLM agent | 74.1% | 85.9% |
 | LLM agent + simulated API traffic | 81.0% | 74.1% |
 
-Yes for the task on plain LLM traces, but the site drops by a quarter. An
+Yes for the task on plain LLM traces, but the site drops by a quarter. Site
+scoring below task looks backwards, since the task determines the site. It
+happens because site and task are two separately trained classifiers, and the
+site-only model generalises worse to the LLM agent. An attacker loses nothing
+from it: reading the site off the task model's guess gives 98.5% on the plain
+LLM traces (checked separately; not in `results/llm_agent.json`). An
 attacker who trains only on scripted agents loses accuracy on LLM agents, and
 adding API traffic hurts the task guess most.
 
@@ -216,11 +224,14 @@ user task ─> agent (Playwright + policy) ─> SOCKS relay ─> internet
 ## Repository layout
 
 ```
-agentfp/        relay, capture, tasks, agent, collection, features, attacks, defenses
+agentfp/        relay, capture, tasks, agent, collection, features, attacks, defenses,
+                local LLM agent (local_llm_policy.py), simulated cloud API traffic (cloud_sim.py)
 experiments/    scripts that produce everything in results/
 demo/           live and replay demo
 tests/          35 unit tests
-data/           manifest.csv and the scrubbed traces (1,188 direct, 340 Tor)
+data/           manifest.csv and the scrubbed traces: 1,188 direct, 340 Tor (scripted agent),
+                205 LLM agent and 267 scripted control; runs.csv logs every attempt,
+                and each LLM trace has a .calls.json log of its model calls
 results/        JSON results and figures
 docs/           NOTEBOOK.md (what we tried, in order) and STUDY_GUIDE.md
 ```
@@ -292,6 +303,10 @@ real task.
   rates are optimistic. The main (non-LLM) results still use the scripted
   agent. A cloud policy (`agentfp/llm_policy.py`) exists but never made a live
   call, since we had no API key.
+- **The LLM comparison is small.** About 11 traces per task per agent (9 to 12
+  for the LLM agent), so its numbers are noisier than the main study's: the
+  "tasks never seen" detection result has a standard deviation of 7.5 points
+  across folds.
 - **Timing partly reflects our agent's wait rule.** After each step the agent
   waits up to 4 s for the page to go quiet. Pages that never do (saucedemo.com)
   get a fixed 4 s per step, with or without the relay. A different agent would

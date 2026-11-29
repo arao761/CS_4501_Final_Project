@@ -116,7 +116,7 @@ thinking pauses and run-to-run variation change anything.
 
 - No API key, so we used a free local model through Ollama. llama3 8B finished
   about a third of the pilot tasks. We switched to qwen2.5:7b (about 53% before
-  the fixes below, 84% after) and kept the 18 tasks it could mostly finish.
+  the fixes below, 86% after: 205 of 239 runs) and kept the 18 tasks it could mostly finish.
 - The `done_when` selector was already true on the start page of several
   sites, so an LLM run could "succeed" without doing anything. We added
   goal-URL checks (`goal_url` / `via_url`) that an LLM run must also pass.
