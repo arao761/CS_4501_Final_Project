@@ -184,6 +184,7 @@ real task.
 
 ## Limitations
 
+- **In progress: an LLM-driven agent** (local model via Ollama) has been added; see `docs/HANDOFF_LLM_AGENT.md`.
 - **The agent is scripted, not LLM-driven.** It replays written steps, so
   there are no model "thinking" pauses and no LLM API traffic. An LLM policy
   exists (`agentfp/llm_policy.py`) and its page-reading half is exercised, but
