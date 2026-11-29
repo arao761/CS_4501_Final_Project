@@ -109,6 +109,85 @@ Overheads look especially large here because many of our sessions are small
 Full per-class precision and recall, confusion matrices and feature
 importances are in `results/attacks.json` and `results/figures/`.
 
+### LLM-driven agent
+
+The main study used a scripted agent. To check that this is not just website
+fingerprinting on a bot, we added an agent driven by a model
+(`agentfp/local_llm_policy.py`). At each step it sees the goal, the steps so
+far and a numbered list of the page's buttons, links and fields, and it answers
+with one JSON action. We had no API key, so the model is a **free local
+Qwen2.5 7B served by Ollama**. Its calls never touch the network, so
+`agentfp/cloud_sim.py` adds the packets a cloud API call would put on the wire
+(TLS handshake, prompt upload, reply download) at the logged call times. That
+traffic is **simulated**, like the defenses.
+
+Scope: 18 of the 30 tasks, on 12 sites (the ones a pilot showed the 7B model
+could usually finish), 205 LLM traces (9 to 12 per task) against a scripted
+control collected at the same time. `scripted_control` is the same scripted
+agent under a separate label, so the comparison is not confounded by the day,
+the network or changed site content. The main results above did not change.
+Numbers are mean ± std over cross-validation folds
+(`results/llm_agent.json`, `experiments/run_llm_agent.py`).
+
+**Does the model's thinking time hide what the agent is doing?** (trained and
+tested on the same kind of agent)
+
+| | Site | Task |
+|---|---|---|
+| Scripted agent | 100.0% | 92.2% |
+| LLM agent (local) | 98.5% | 91.2% |
+| LLM agent + simulated API traffic | 98.5% | 94.1% |
+
+No. Site and task accuracy barely move.
+
+**Does a classifier trained on the old scripted data still work?**
+
+| Test set | Site | Task |
+|---|---|---|
+| Scripted | 100.0% | 95.1% |
+| LLM agent | 74.1% | 85.9% |
+| LLM agent + simulated API traffic | 81.0% | 74.1% |
+
+Yes for the task on plain LLM traces, but the site drops by a quarter. An
+attacker who trains only on scripted agents loses accuracy on LLM agents, and
+adding API traffic hurts the task guess most.
+
+**Can the observer tell that an LLM is browsing?** Scripted vs LLM: 98.5% on
+tasks seen in training and 86.7% on tasks never seen (97.3% and 84.2% with the
+API traffic added). The top feature is `idle_gap_max`, the longest idle gap,
+which is the model thinking.
+
+**How different are the runs?**
+
+| | Scripted | LLM |
+|---|---|---|
+| Duration | 5.6 s | 18.5 s |
+| Duration variation (CV) | 0.07 | 0.32 |
+| Packets | 2,723 | 2,627 |
+| Actions per run (std) | 4.00 (0.00) | 4.46 (0.43) |
+| Activity periods | 1.6 | 4.1 |
+| Model calls per run | | 3.5 |
+| Time thinking | | 3.0 s per run, 60% of a session |
+
+![LLM agent vs scripted](results/figures/llm_agent.png)
+![LLM session timeline](results/figures/llm_timeline.png)
+
+**Defenses** (site accuracy, attacker retrained): none 100 / 98.5 / 98.5 and
+constant rate 48.8 / 39.5 / 39.5 for scripted / LLM / LLM + API. Padding and
+batching still do nothing; Tamaraw-style gives 77.6 / 76.1 / 66.8. The
+defenses behave about the same as on the scripted agent.
+
+**Success rate.** The LLM agent finished 205 of 239 runs (86%). Twelve tasks
+were finished every time or nearly so; the hard ones were wikivoyage_search
+(9 of 15), medline_topics (10 of 17), sauce_view_item (10 of 16),
+sauce_checkout (10 of 14), blaze_search (11 of 16) and hn_comments (11 of 14).
+Per-task counts are in `results/llm_agent.json` under `success_rate`.
+
+**Takeaway.** The thinking pauses do not hide what the agent is doing: site and
+task accuracy stay about the same. They do make it easy to tell that an LLM
+agent is the one browsing, and they hurt an attacker who trained only on
+scripted traffic.
+
 ## How it works
 
 ```
@@ -140,7 +219,7 @@ user task ─> agent (Playwright + policy) ─> SOCKS relay ─> internet
 agentfp/        relay, capture, tasks, agent, collection, features, attacks, defenses
 experiments/    scripts that produce everything in results/
 demo/           live and replay demo
-tests/          19 unit tests
+tests/          35 unit tests
 data/           manifest.csv and the scrubbed traces (1,188 direct, 340 Tor)
 results/        JSON results and figures
 docs/           NOTEBOOK.md (what we tried, in order) and STUDY_GUIDE.md
@@ -169,6 +248,25 @@ python -m agentfp.collect --condition direct --runs 40 --workers 3
 python -m agentfp.collect --condition tor --runs 15 --workers 2 --first-worker 3
 ```
 
+**LLM agent** (needs [Ollama](https://ollama.com) installed and running, plus
+the model; `pip install -r requirements.txt` only installs the Python client):
+
+```bash
+brew install ollama && brew services start ollama
+ollama pull qwen2.5:7b                 # about 4.7 GB
+
+TASKS="pta_login pta_session herokuapp_login herokuapp_session npr_story npr_text webscraper_computers webscraper_phones sauce_view_item sauce_checkout medline_search medline_topics wikivoyage_search blaze_search osm_search who_factsheet parabank_activity hn_comments"
+# in zsh use ${=TASKS}; in bash use $TASKS
+python -m agentfp.collect --policy local_llm --runs 12 --max-attempts 25 --workers 3 --tasks ${=TASKS}
+python -m agentfp.collect --policy scripted_control --runs 12 --max-attempts 25 --workers 2 --first-worker 3 --tasks ${=TASKS}
+
+python -m experiments.run_llm_agent    # writes results/llm_agent.json
+python -m experiments.make_figures     # adds llm_agent.png and llm_timeline.png
+```
+
+The collector only runs what is missing, so it is safe to stop and rerun. Set
+`AGENTFP_DEBUG=1` to print each step the model takes.
+
 ### Demo
 
 ```bash
@@ -184,16 +282,16 @@ real task.
 
 ## Limitations
 
-- **In progress: an LLM-driven agent** (local model via Ollama) has been added; see `docs/HANDOFF_LLM_AGENT.md`.
-- **The agent is scripted, not LLM-driven.** It replays written steps, so
-  there are no model "thinking" pauses and no LLM API traffic. An LLM policy
-  exists (`agentfp/llm_policy.py`) and its page-reading half is exercised, but
-  we had no API key, so it has never made a live call and no traces were
-  collected with it. Our results are about automated browsing sessions.
-  Whether an LLM agent's timing makes it easier or harder to fingerprint is
-  open. The LLM policy also calls the API directly, not through the relay, so
-  even with a key its API traffic would be missing from the capture; only the
-  pauses would show.
+- **The LLM agent is a small local model, and only partly tested.** It is a 7B
+  model (Qwen2.5 via Ollama), not a frontier cloud agent. It stops when a goal
+  check passes rather than deciding on its own. The cloud-API traffic is
+  simulated from logged call times and prompt sizes; real cloud agents send
+  bigger prompts (for example screenshots), so this is conservative. Call
+  durations are local-model times, not cloud latency. Only 18 of the 30 tasks
+  were run, chosen because the model could mostly finish them, so success
+  rates are optimistic. The main (non-LLM) results still use the scripted
+  agent. A cloud policy (`agentfp/llm_policy.py`) exists but never made a live
+  call, since we had no API key.
 - **Timing partly reflects our agent's wait rule.** After each step the agent
   waits up to 4 s for the page to go quiet. Pages that never do (saucedemo.com)
   get a fixed 4 s per step, with or without the relay. A different agent would
@@ -268,7 +366,8 @@ attacks and defenses here are our own implementations of the ideas.
 Python 3.13, Playwright and Chromium (browser automation), tcpdump/libpcap
 (capture), Tor 0.4.x (Tor condition), dpkt (pcap parsing), NumPy,
 scikit-learn (random forest, k-NN, cross-validation), PyTorch (CNN),
-Matplotlib (figures), pytest, the Anthropic Python SDK (LLM policy).
+Matplotlib (figures), pytest, the Anthropic Python SDK (cloud LLM policy,
+not used for results), Ollama with Qwen2.5 7B (local LLM agent).
 
 **Sites used as targets**
 

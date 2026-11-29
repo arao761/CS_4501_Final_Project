@@ -148,10 +148,40 @@ They are simulations on recorded traces. Sizes and times are rewritten after
 the fact. A real implementation would delay real requests, which changes how
 servers and TCP respond, so true latency cost would be higher than we report.
 
+**Where is the AI part?**
+The main dataset uses a scripted agent, which a grader can fairly call website
+fingerprinting on a bot. So we added an agent where a model chooses every
+action (`agentfp/local_llm_policy.py`): each step it gets the goal, the steps
+so far and a numbered list of the page's buttons, links and fields, and
+replies with one JSON action. Result: site 98.5% and task 91% for the LLM
+agent against 100% and 92% for the script. The model's thinking pauses do not
+hide what it is doing.
+
+**Why a local model?**
+We had no Anthropic API key, and Ollama with Qwen2.5 7B is free and needs no
+account. The cost is that it is small (it finished about 86% of runs on the 18
+tasks we kept, and less on others) and that its calls never touch the network.
+
+**Isn't the API traffic simulated?**
+Yes. `agentfp/cloud_sim.py` adds the packets a cloud API call would send (TLS
+handshake, prompt upload, reply download) at the logged call times and prompt
+sizes, like the defenses. Real cloud agents send bigger prompts, such as
+screenshots, so this is conservative. Adding it left site accuracy at 98.5%
+and moved task accuracy from 91% to 94%, but it cut the transfer from a
+scripted-trained model to 74% on task.
+
+**Why can the observer tell it's an LLM?**
+Idle gaps. The top feature is `idle_gap_max`, the longest silence, which is the
+model thinking (about 3 s per call, 60% of a session). A session is 18.5 s
+against 5.6 s for the script, and its length varies about 4x more (CV 0.32 vs
+0.07). The observer separates the two 98.5% of the time on tasks it has seen
+and 87% on tasks it has not.
+
 **What are the limitations?** Say these before you are asked.
-- The agent is scripted. It has no LLM "thinking" pauses and makes no LLM API
-  calls, so the result is about automated browsing sessions, and whether an
-  LLM agent's timing makes it easier or harder to fingerprint is not answered.
+- The LLM agent is a 7B local model on 18 of the 30 tasks, picked because it
+  could mostly finish them. It stops when a goal check passes rather than
+  deciding on its own. The API traffic is simulated and call times are local,
+  not cloud latency. The main results still use the scripted agent.
 - Closed world, 15 sites, one vantage point, one afternoon. No test of whether
   a model trained today still works next month.
 - Several of the 15 sites are tiny automation sandboxes that look nothing like

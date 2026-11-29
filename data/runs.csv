@@ -415,3 +415,97 @@ started_at,condition,task,policy,ok,error,steps,duration_s
 2026-11-29T20:02:18+00:00,direct,herokuapp_login,local_llm,1,,3,5.60
 2026-11-29T20:02:25+00:00,direct,npr_text,local_llm,1,,2,2.97
 2026-11-29T20:01:58+00:00,direct,parabank_activity,local_llm,0,Locator.wait_for: Timeout 12000ms exceeded.,9,38.82
+2026-11-29T22:02:38+00:00,direct,medline_topics,local_llm,1,,3,16.62
+2026-11-29T22:02:38+00:00,direct,blaze_search,local_llm,1,,5,21.83
+2026-11-29T22:02:38+00:00,direct,npr_story,scripted_control,1,,3,30.54
+2026-11-29T22:02:38+00:00,direct,medline_topics,local_llm,1,,4,32.14
+2026-11-29T22:03:14+00:00,direct,sauce_view_item,local_llm,0,"click needs an element in 0..-1, got -1",6,26.00
+2026-11-29T22:02:58+00:00,direct,medline_topics,local_llm,0,goal not reached (ended on https://medlineplus.gov/healthtopics_m.html),7,51.16
+2026-11-29T22:03:03+00:00,direct,wikivoyage_search,local_llm,1,,7,46.99
+2026-11-29T22:03:41+00:00,direct,blaze_search,local_llm,0,Locator.wait_for: Timeout 12000ms exceeded.,9,39.08
+2026-11-29T22:04:21+00:00,direct,blaze_search,local_llm,1,,5,13.12
+2026-11-29T22:03:50+00:00,direct,medline_topics,local_llm,0,goal not reached (ended on https://medlineplus.gov/healthtopics.html),7,49.98
+2026-11-29T22:03:51+00:00,direct,sauce_view_item,local_llm,1,,7,50.30
+2026-11-29T22:04:41+00:00,direct,hn_comments,local_llm,1,,4,19.95
+2026-11-29T22:04:43+00:00,direct,wikivoyage_search,local_llm,1,,4,33.37
+2026-11-29T22:05:02+00:00,direct,blaze_search,local_llm,1,,5,15.01
+2026-11-29T22:05:19+00:00,direct,npr_story,local_llm,1,,2,16.07
+2026-11-29T22:04:35+00:00,direct,sauce_checkout,local_llm,1,,11,62.42
+2026-11-29T22:05:17+00:00,direct,sauce_view_item,local_llm,1,,6,31.19
+2026-11-29T22:05:36+00:00,direct,wikivoyage_search,local_llm,0,goal not reached (ended on https://en.wikivoyage.org/w/index.php?search=&title=Special%3ASearch),7,35.42
+2026-11-29T22:05:49+00:00,direct,medline_topics,local_llm,1,,4,26.00
+2026-11-29T22:06:13+00:00,direct,pta_login,local_llm,1,,4,7.31
+2026-11-29T22:05:39+00:00,direct,sauce_view_item,local_llm,0,"select needs an element in 0..-1, got -1",9,46.92
+2026-11-29T22:06:27+00:00,direct,hn_comments,local_llm,1,,2,5.79
+2026-11-29T22:06:17+00:00,direct,parabank_activity,local_llm,1,,7,22.94
+2026-11-29T22:06:41+00:00,direct,pta_session,local_llm,1,,5,9.57
+2026-11-29T22:06:21+00:00,direct,npr_story,local_llm,1,,2,31.67
+2026-11-29T22:06:54+00:00,direct,who_factsheet,local_llm,1,,2,10.62
+2026-11-29T22:06:51+00:00,direct,webscraper_computers,local_llm,1,,4,15.70
+2026-11-29T22:07:06+00:00,direct,wikivoyage_search,local_llm,1,,3,14.36
+2026-11-29T22:07:08+00:00,direct,herokuapp_session,local_llm,1,,5,14.38
+2026-11-29T22:07:23+00:00,direct,osm_search,local_llm,1,,4,8.40
+2026-11-29T22:07:33+00:00,direct,pta_session,local_llm,1,,5,7.83
+2026-11-29T22:06:33+00:00,direct,sauce_checkout,local_llm,0,Locator.wait_for: Timeout 12000ms exceeded.,11,69.13
+2026-11-29T22:07:42+00:00,direct,blaze_search,local_llm,1,,6,14.13
+2026-11-29T22:07:44+00:00,direct,medline_search,local_llm,1,,4,16.25
+2026-11-29T22:08:01+00:00,direct,webscraper_phones,local_llm,1,,4,10.72
+2026-11-29T22:08:13+00:00,direct,parabank_activity,local_llm,1,,6,15.23
+2026-11-29T22:07:21+00:00,direct,sauce_checkout,local_llm,1,,11,68.94
+2026-11-29T22:08:31+00:00,direct,hn_comments,local_llm,1,,2,6.60
+2026-11-29T22:07:57+00:00,direct,sauce_view_item,local_llm,1,,7,45.71
+2026-11-29T22:08:39+00:00,direct,who_factsheet,local_llm,1,,2,6.86
+2026-11-29T22:08:44+00:00,direct,herokuapp_login,local_llm,1,,3,3.69
+2026-11-29T22:08:47+00:00,direct,herokuapp_session,local_llm,1,,5,13.69
+2026-11-29T22:08:49+00:00,direct,pta_session,local_llm,1,,5,13.59
+2026-11-29T22:08:29+00:00,direct,medline_topics,local_llm,1,,5,37.74
+2026-11-29T22:09:03+00:00,direct,npr_text,local_llm,1,,2,4.40
+2026-11-29T22:09:02+00:00,direct,pta_login,local_llm,1,,4,7.51
+2026-11-29T22:09:09+00:00,direct,npr_story,local_llm,1,,2,16.15
+2026-11-29T22:09:26+00:00,direct,medline_topics,local_llm,1,,4,18.65
+2026-11-29T22:09:08+00:00,direct,sauce_view_item,local_llm,1,,7,44.57
+2026-11-29T22:09:54+00:00,direct,parabank_activity,local_llm,1,,6,13.55
+2026-11-29T22:09:46+00:00,direct,medline_topics,local_llm,1,,4,21.34
+2026-11-29T22:09:10+00:00,direct,sauce_checkout,local_llm,0,Locator.wait_for: Timeout 12000ms exceeded.,11,62.77
+2026-11-29T22:10:08+00:00,direct,osm_search,local_llm,1,,4,7.65
+2026-11-29T22:10:08+00:00,direct,npr_story,local_llm,1,,2,14.66
+2026-11-29T22:10:14+00:00,direct,medline_search,local_llm,1,,4,18.53
+2026-11-29T22:10:34+00:00,direct,hn_comments,local_llm,0,Locator.wait_for: Timeout 12000ms exceeded.,7,30.84
+2026-11-29T22:10:17+00:00,direct,wikivoyage_search,local_llm,0,goal not reached (ended on https://en.wikivoyage.org/wiki/Quito#Understand),7,49.56
+2026-11-29T22:11:06+00:00,direct,who_factsheet,local_llm,1,,2,8.33
+2026-11-29T22:11:08+00:00,direct,webscraper_phones,local_llm,1,,4,8.36
+2026-11-29T22:11:15+00:00,direct,npr_text,local_llm,1,,2,2.24
+2026-11-29T22:11:17+00:00,direct,webscraper_computers,local_llm,1,,4,6.95
+2026-11-29T22:10:24+00:00,direct,sauce_checkout,local_llm,1,,11,63.80
+2026-11-29T22:11:29+00:00,direct,pta_login,local_llm,1,,4,9.74
+2026-11-29T22:11:25+00:00,direct,blaze_search,local_llm,1,,5,17.36
+2026-11-29T22:11:40+00:00,direct,blaze_search,local_llm,1,,5,14.62
+2026-11-29T22:11:56+00:00,direct,webscraper_phones,local_llm,1,,4,6.54
+2026-11-29T22:11:18+00:00,direct,sauce_view_item,local_llm,1,,7,50.40
+2026-11-29T22:11:44+00:00,direct,wikivoyage_search,local_llm,0,goal not reached (ended on https://en.wikivoyage.org/w/index.php?search=&title=Special%3ASearch),7,33.31
+2026-11-29T22:12:10+00:00,direct,herokuapp_login,local_llm,1,,3,9.17
+2026-11-29T22:12:03+00:00,direct,npr_story,local_llm,1,,2,18.20
+2026-11-29T22:12:20+00:00,direct,hn_comments,local_llm,1,,2,6.37
+2026-11-29T22:12:18+00:00,direct,pta_session,local_llm,1,,5,9.42
+2026-11-29T22:12:28+00:00,direct,herokuapp_session,local_llm,1,,5,8.95
+2026-11-29T22:12:28+00:00,direct,parabank_activity,local_llm,1,,6,13.27
+2026-11-29T22:12:23+00:00,direct,wikivoyage_search,local_llm,1,,4,19.52
+2026-11-29T22:12:43+00:00,direct,osm_search,local_llm,1,,5,11.63
+2026-11-29T22:12:43+00:00,direct,parabank_activity,local_llm,1,,6,14.97
+2026-11-29T22:13:00+00:00,direct,npr_text,local_llm,1,,2,3.92
+2026-11-29T22:12:55+00:00,direct,webscraper_computers,local_llm,1,,4,10.49
+2026-11-29T22:13:05+00:00,direct,webscraper_phones,local_llm,1,,4,7.23
+2026-11-29T22:13:07+00:00,direct,medline_search,local_llm,1,,4,14.33
+2026-11-29T22:13:13+00:00,direct,medline_search,local_llm,1,,4,16.56
+2026-11-29T22:13:22+00:00,direct,herokuapp_login,local_llm,1,,4,9.81
+2026-11-29T22:13:33+00:00,direct,hn_comments,local_llm,1,,2,2.89
+2026-11-29T22:13:37+00:00,direct,blaze_search,local_llm,1,,5,8.57
+2026-11-29T22:12:38+00:00,direct,sauce_checkout,local_llm,1,,11,68.66
+2026-11-29T22:13:47+00:00,direct,pta_session,local_llm,1,,5,7.68
+2026-11-29T22:13:56+00:00,direct,herokuapp_session,local_llm,1,,5,6.70
+2026-11-29T22:14:04+00:00,direct,pta_login,local_llm,1,,4,5.72
+2026-11-29T22:14:11+00:00,direct,webscraper_computers,local_llm,1,,4,7.93
+2026-11-29T22:14:20+00:00,direct,osm_search,local_llm,1,,4,7.20
+2026-11-29T22:13:47+00:00,direct,sauce_view_item,local_llm,1,,7,44.45
+2026-11-29T22:14:33+00:00,direct,who_factsheet,local_llm,1,,2,7.13
+2026-11-29T22:14:41+00:00,direct,medline_topics,local_llm,1,,4,18.63

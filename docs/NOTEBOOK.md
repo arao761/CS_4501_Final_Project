@@ -102,9 +102,39 @@ in the comparison instead of dropping it.
 ## 7. Things we did not get to
 
 - VPN condition: no VPN on the collection machine. Not simulated.
-- LLM-driven agent: the policy is written and its page-observation half is
-  exercised, but no API key was available, so no traces were collected with it.
-  The scripted agent has no model "thinking" pauses and makes no LLM API calls.
+- Cloud LLM agent: no API key, so the Claude policy has never made a live call
+  (the local-model agent in section 8 stands in for it).
 - Agent vs human: needs human recordings. The recorder and the experiment
   exist; the experiment refuses to run without data.
 - LLM streaming side channel (optional experiment 5): not attempted.
+
+## 8. LLM agent
+
+The scripted agent invites the objection that this is website fingerprinting
+on a bot. We added an agent driven by a model so we could ask whether its
+thinking pauses and run-to-run variation change anything.
+
+- No API key, so we used a free local model through Ollama. llama3 8B finished
+  about a third of the pilot tasks. We switched to qwen2.5:7b (about 53% before
+  the fixes below, 84% after) and kept the 18 tasks it could mostly finish.
+- The `done_when` selector was already true on the start page of several
+  sites, so an LLM run could "succeed" without doing anything. We added
+  goal-URL checks (`goal_url` / `via_url`) that an LLM run must also pass.
+- The page view showed typed values as field labels, so the model typed the
+  password into the username box. Fixed: fields keep their name and show the
+  typed value separately.
+- Failed browser actions are now fed back to the model instead of ending the
+  run.
+- A local model's traffic never touches the network, so `cloud_sim.py` adds the
+  packets a cloud API call would send, at the logged call times. This is
+  simulated.
+- A scripted control was collected at the same time as the LLM runs, so day,
+  network and site changes cannot explain a difference.
+- Collection was stopped early on 2026-11-29 and finished later the same day:
+  205 LLM traces (86% of 239 runs) and 267 control traces.
+
+Result: site and task accuracy barely change (98.5% / 91% LLM against 100% /
+92% scripted), but the observer can tell the LLM agent from the script (98.5%
+on seen tasks, 87% on unseen ones, driven by the longest idle gap), and a
+classifier trained on the old scripted data drops to 74% on site for LLM
+traces.
