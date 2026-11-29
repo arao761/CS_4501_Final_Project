@@ -60,11 +60,23 @@ OBSERVE_JS = """
     if (box.width < 2 || box.height < 2 || el.type === 'hidden') continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
-    const label = (el.innerText || el.value || el.placeholder || el.getAttribute('aria-label') || el.name || '')
-      .trim().replace(/\\s+/g, ' ').slice(0, 80);
+    // A text field is named by what it is for, not by what was typed into it,
+    // and what was typed is shown separately (masked for passwords).
+    const isField = el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' &&
+      !['submit', 'button', 'reset', 'checkbox', 'radio', 'image'].includes(el.type));
+    const name = isField
+      ? (el.getAttribute('aria-label') || el.placeholder || el.name || el.id || '')
+      : (el.innerText || el.value || el.getAttribute('aria-label') || el.title || el.name || el.id ||
+         (typeof el.className === 'string' ? el.className : '') || '');
+    let label = name.trim().replace(/\\s+/g, ' ').slice(0, 80);
+    // icons with a counter or a single glyph ("1", "X"): add the id or class, which says what they are
+    const hint = el.id || (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
+    if (!isField && label.length < 3 && hint) label = `${label} (${hint})`.trim();
     el.setAttribute(attr, out.length);
     const kind = el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? `[${el.type}]` : '');
-    out.push(`[${out.length}] ${kind} "${label}"`);
+    let value = '';
+    if (isField && el.value) value = el.type === 'password' ? ' value="********"' : ` value="${el.value.slice(0, 40)}"`;
+    out.push(`[${out.length}] ${kind} "${label}"${value}`);
   }
   return out;
 }

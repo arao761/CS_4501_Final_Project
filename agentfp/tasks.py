@@ -16,6 +16,7 @@ drawn parameter so that repeated runs of a task are not identical.
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -66,6 +67,20 @@ class Task:
     script: Callable[[str, random.Random], list[Action]]
     done_when: str                              # selector that must be visible at the end
     params: tuple[str, ...] = ("",)
+    # For LLM policies, which choose their own path: a regex the final URL must
+    # match, and one some URL along the way must match (both formatted with
+    # the param, matched case-insensitively). `done_when` alone is not enough
+    # for them, because on several sites it is already true on the start page.
+    goal_url: str = ""
+    via_url: str = ""
+
+    def reached_goal(self, param: str, url: str, visited: list[str]) -> bool:
+        def matches(pattern: str, u: str) -> bool:
+            # plain replace, not str.format: the patterns contain regex braces like {4}
+            return re.search(pattern.replace("{param}", re.escape(param)), u, re.IGNORECASE) is not None
+        if self.goal_url and not matches(self.goal_url, url):
+            return False
+        return not self.via_url or any(matches(self.via_url, u) for u in visited)
 
     def instantiate(self, rng: random.Random) -> tuple[str, str, list[Action]]:
         """Draw a parameter and return (param, goal text, scripted steps)."""
@@ -270,102 +285,132 @@ TASKS: tuple[Task, ...] = (
     # shopping
     Task("books_category", "shopping", "books.toscrape.com", "https://books.toscrape.com/",
          "Open the {param} category and view one of the books in it.",
-         _books_category, ".product_main .price_color", BOOK_GENRES),
+         _books_category, ".product_main .price_color", BOOK_GENRES,
+         goal_url=r"/catalogue/(?!category/)[^/]+_\d+/index\.html", via_url=r"/category/books/{param}_\d+"),
     Task("books_paginate", "shopping", "books.toscrape.com", "https://books.toscrape.com/",
          "Page through the catalogue a few times and open a book.",
-         _books_paginate, ".product_main .price_color"),
+         _books_paginate, ".product_main .price_color",
+         goal_url=r"/catalogue/(?!category/)[^/]+_\d+/index\.html", via_url=r"page-[2-9]\.html"),
     Task("webscraper_computers", "shopping", "webscraper.io", "https://webscraper.io/test-sites/e-commerce/static",
          "Browse to {param} and open one product.",
-         _webscraper, ".caption .price, .price", ("Computers/Laptops", "Computers/Tablets")),
+         _webscraper, ".caption .price, .price", ("Computers/Laptops", "Computers/Tablets"),
+         goal_url=r"/product/\d+"),
     Task("webscraper_phones", "shopping", "webscraper.io", "https://webscraper.io/test-sites/e-commerce/static",
          "Browse to {param} and open one product.",
-         _webscraper, ".caption .price, .price", ("Phones/Touch",)),
+         _webscraper, ".caption .price, .price", ("Phones/Touch",),
+         goal_url=r"/product/\d+"),
     Task("sauce_checkout", "shopping", "saucedemo.com", "https://www.saucedemo.com/",
          "Log in as standard_user / secret_sauce, add an item to the cart and start checkout.",
-         _sauce_cart, "#first-name"),
+         _sauce_cart, "#first-name",
+         goal_url=r"checkout-step-one"),
     Task("sauce_view_item", "shopping", "saucedemo.com", "https://www.saucedemo.com/",
          "Log in as standard_user / secret_sauce and open one product's detail page.",
-         _sauce_item, ".inventory_details_price"),
+         _sauce_item, ".inventory_details_price",
+         goal_url=r"inventory-item\.html\?id="),
 
     # account: log in somewhere and look at something private
     Task("herokuapp_login", "account", "the-internet.herokuapp.com", "https://the-internet.herokuapp.com/login",
          "Log in with tomsmith / SuperSecretPassword! and confirm the secure area loads.",
-         _herokuapp_login, "#flash.success"),
+         _herokuapp_login, "#flash.success",
+         goal_url=r"/secure$"),
     Task("herokuapp_session", "account", "the-internet.herokuapp.com", "https://the-internet.herokuapp.com/login",
          "Log in with tomsmith / SuperSecretPassword!, then log out again.",
-         _herokuapp_logout, "#flash.success"),
+         _herokuapp_logout, "#flash.success",
+         goal_url=r"/login$", via_url=r"/secure$"),
     Task("pta_login", "account", "practicetestautomation.com", "https://practicetestautomation.com/practice-test-login/",
          "Log in with student / Password123.",
-         _pta_login, "h1:has-text('Logged In Successfully')"),
+         _pta_login, "h1:has-text('Logged In Successfully')",
+         goal_url=r"logged-in-successfully"),
     Task("pta_session", "account", "practicetestautomation.com", "https://practicetestautomation.com/practice-test-login/",
          "Log in with student / Password123, then log out.",
-         _pta_logout, "#username"),
+         _pta_logout, "#username",
+         goal_url=r"practice-test-login", via_url=r"logged-in-successfully"),
     Task("parabank_balance", "account", "parabank.parasoft.com", "https://parabank.parasoft.com/parabank/index.htm",
          "Log in to the demo bank with john / demo and check the account balances.",
-         _parabank_balance, "#accountTable a"),
+         _parabank_balance, "#accountTable a",
+         goal_url=r"overview\.htm"),
     Task("parabank_activity", "account", "parabank.parasoft.com", "https://parabank.parasoft.com/parabank/index.htm",
          "Log in to the demo bank with john / demo and open one account's activity.",
-         _parabank_activity, "h1:has-text('Account Details')"),
+         _parabank_activity, "h1:has-text('Account Details')",
+         goal_url=r"activity\.htm"),
 
     # travel
     Task("wikivoyage_search", "travel", "wikivoyage.org", "https://en.wikivoyage.org/wiki/Main_Page",
          "Search for the travel guide to {param} and read it.",
-         _wikivoyage_search, "#firstHeading", CITIES),
+         _wikivoyage_search, "#firstHeading", CITIES,
+         goal_url=r"/wiki/{param}$"),
     Task("wikivoyage_follow", "travel", "wikivoyage.org", "https://en.wikivoyage.org/wiki/Main_Page",
          "Open the guide to {param} and follow a link to a related guide.",
-         _wikivoyage_follow, "#firstHeading", CITIES),
+         _wikivoyage_follow, "#firstHeading", CITIES,
+         goal_url=r"/wiki/(?!{param}(#|$))(?!Main_Page)[^?:]+$", via_url=r"/wiki/{param}$"),
     Task("blaze_search", "travel", "blazedemo.com", "https://blazedemo.com/",
          "Find flights for the route {param} and choose one.",
-         _blaze_search, "#inputName", _route_params()),
+         _blaze_search, "#inputName", _route_params(),
+         goal_url=r"purchase\.php"),
     Task("blaze_purchase", "travel", "blazedemo.com", "https://blazedemo.com/",
          "Book a flight for the route {param} with made-up passenger details.",
-         _blaze_purchase, "h1:has-text('Thank you')", _route_params()),
+         _blaze_purchase, "h1:has-text('Thank you')", _route_params(),
+         goal_url=r"confirmation\.php"),
     Task("osm_search", "travel", "openstreetmap.org", "https://www.openstreetmap.org/",
          "Search the map for {param}.",
-         _osm_search, ".search_results_entry", PLACES),
+         _osm_search, ".search_results_entry", PLACES,
+         goal_url=r"/search\?.*query="),
     Task("osm_open", "travel", "openstreetmap.org", "https://www.openstreetmap.org/",
          "Search the map for {param} and open the first result.",
-         _osm_open, "#sidebar_content h2, #sidebar_content h4", PLACES),
+         _osm_open, "#sidebar_content h2, #sidebar_content h4", PLACES,
+         goal_url=r"/(node|way|relation)/\d+"),
 
     # health
     Task("medline_search", "health", "medlineplus.gov", "https://medlineplus.gov/",
          "Search for information about {param} and open the top result.",
-         _medline_search, "h1", SYMPTOMS),
+         _medline_search, "h1", SYMPTOMS,
+         goal_url=r"medlineplus\.gov/(?!healthtopics\.html)[^?]+\.html", via_url=r"search|query"),
     Task("medline_topics", "health", "medlineplus.gov", "https://medlineplus.gov/healthtopics.html",
          "Open the health topics index for the letter {param} and read one topic.",
-         _medline_topics, "h1", tuple("ABCDHMS")),
+         _medline_topics, "h1", tuple("ABCDHMS"),
+         goal_url=r"medlineplus\.gov/(?!healthtopics)[^?]+\.html", via_url=r"healthtopics_{param}\.html"),
     Task("nhs_condition", "health", "nhs.uk", "https://www.nhs.uk/conditions/",
          "Look up the condition {param}.",
-         _nhs_condition, "h1", NHS_CONDITIONS),
+         _nhs_condition, "h1", NHS_CONDITIONS,
+         goal_url=r"/conditions/{param}/?$"),
     Task("nhs_medicine", "health", "nhs.uk", "https://www.nhs.uk/medicines/",
          "Look up the medicine {param}.",
-         _nhs_medicine, "h1", NHS_MEDICINES),
+         _nhs_medicine, "h1", NHS_MEDICINES,
+         goal_url=r"/medicines/{param}/?"),
     Task("who_topic", "health", "who.int", "https://www.who.int/health-topics",
          "Open the health topic page for {param}.",
-         _who_topic, "h1", WHO_TOPICS),
+         _who_topic, "h1", WHO_TOPICS,
+         goal_url=r"/health-topics/{param}"),
     Task("who_factsheet", "health", "who.int", "https://www.who.int/news-room/fact-sheets",
          "Open one fact sheet and read it.",
-         _who_factsheet, "h1"),
+         _who_factsheet, "h1",
+         goal_url=r"/fact-sheets/detail/"),
 
     # news
     Task("hn_comments", "news", "news.ycombinator.com", "https://news.ycombinator.com/",
          "Open the comment thread of a front-page story.",
-         _hn_comments, "table.fatitem"),
+         _hn_comments, "table.fatitem",
+         goal_url=r"item\?id=\d+"),
     Task("hn_pages", "news", "news.ycombinator.com", "https://news.ycombinator.com/",
          "Page through the first few pages of stories.",
-         _hn_pages, "tr.athing"),
+         _hn_pages, "tr.athing",
+         goal_url=r"\?p=[3-9]"),
     Task("bbc_news", "news", "bbc.com", "https://www.bbc.com/news",
          "Open one article from the news front page.",
-         _bbc_article, "article, main h1", ("news",)),
+         _bbc_article, "article, main h1", ("news",),
+         goal_url=r"/articles/"),
     Task("bbc_sport", "news", "bbc.com", "https://www.bbc.com/sport",
          "Open one article from the sport front page.",
-         _bbc_article, "article, main h1", ("sport",)),
+         _bbc_article, "article, main h1", ("sport",),
+         goal_url=r"/sport/.*/articles/|/sport/.*\d{6,}"),
     Task("npr_story", "news", "npr.org", "https://www.npr.org/sections/news/",
          "Open one story from the news section.",
-         _npr_story, "article h1, .storytitle h1"),
+         _npr_story, "article h1, .storytitle h1",
+         goal_url=r"npr\.org/(\d{4}/\d{2}/\d{2}|sections/[^/]+/\d{4}/)"),
     Task("npr_text", "news", "npr.org", "https://text.npr.org/",
          "Open one story from the text-only front page.",
-         _npr_text, "h1.story-title, article h1"),
+         _npr_text, "h1.story-title, article h1",
+         goal_url=r"text\.npr\.org/.+"),
 )
 
 BY_NAME = {task.name: task for task in TASKS}
